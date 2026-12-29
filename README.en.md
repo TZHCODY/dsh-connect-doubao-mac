@@ -7,7 +7,7 @@
 > There is exactly one way in: **one browser QR sign-in**. Windows x64 only — the
 > session is sealed locally with Windows DPAPI.
 
-**0.8.9 supports DSH 0.3 and DSH 0.4** (`>=0.3.0-rc.1 <0.4.0` or `>=0.4.0-0 <0.5.0-0`, verified on DSH `0.4.0-rc.1`). If you use DSH 0.2, keep plugin version 0.8.5.
+**0.9.0 supports DSH 0.3 and DSH 0.4** (`>=0.3.0-rc.1 <0.4.0` or `>=0.4.0-0 <0.5.0-0`, verified on DSH `0.4.0-rc.1`; the settings card follows the host light/dark theme). If you use DSH 0.2, keep plugin version 0.8.5.
 The update preserves your sign-in and settings. Chat, task and image requests share a queue
 with at least eight seconds between starts by default. The screenshots below show an earlier version.
 
@@ -350,8 +350,9 @@ npm run check       # all of the above
    have to be installed: the session comes from the browser sign-in. `User Data` is only
    read for model discovery and the task-mode workspace (see the lookup above); when it
    is missing the workspace falls back to a temp directory and the session is unaffected.
-6. **Risk-control sliders cannot be automated.** When one fires, complete it in the
-   sign-in window that just opened, then press 「重新登录」 again.
+6. **Risk-control challenges (slide or semantic reasoning) cannot be automated.** When one
+   fires, complete it manually on Doubao's official page (`doctor --verify` opens it, `doctor
+   --resume` clears the local cooldown), then press 「重新登录」 again.
 7. **No image input.** The provider sends text blocks only.
 8. **Single account.** No account pool, no region switching, no check-in.
 

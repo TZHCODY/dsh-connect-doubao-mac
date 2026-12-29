@@ -4,6 +4,27 @@
 
 ---
 
+## 0.9.0 — 2026-12-29
+
+> 汇总 `0.8.9` 之后的两项社区改进：设置卡片接入宿主浅色/深色主题（PR #61，关闭 Issue #38）与 `710022004` 语义推理人机验证判定识别（PR #62，关闭 Issue #53）。适用宿主范围不变：DSH 0.3 与 0.4（已在 DSH `0.4.0-rc.1` 实测）。
+
+### 设置卡片跟随宿主浅色 / 深色主题
+
+- **接入宿主 `--dsw-*` 主题 token**：设置卡片底色、描边、行底色、文字、分隔线、按钮、进度条、状态点、徽章与状态文字统一读取宿主设计 token（含官方设置卡片变量 `--dsw-alias-settings-card-fill` / `--dsw-alias-settings-card-stroke` 与 `--dsw-focus-ring-color`），并保留原有深色色值作为 `var()` 兜底。宿主切换浅色/深色时卡片随 `body[data-ds-dark-theme]` 实时跟随，不再出现浅色页里的「深色块」。
+- **可读性与回归保护**：主按钮使用 `--dsw-static-blue-600` 配 `--dsw-alias-label-on-color` 保持白字对比度；每个 `var()` 都带非空兜底；新增 `tests/client-styles.test.ts` 钉住 token 引用、括号配平、`.dbq-` 命名空间与 `prefers-reduced-motion`（不使用 `prefers-color-scheme`）。
+
+### 识别人机验证 `semantic_reasoning` 判定
+
+- **`shark_admin` / `verify` 子类型白名单扩展**：`710022004` 的 `extra.decision` 识别在 `slide` 之外加入 `semantic_reasoning`（要求 `from: "shark_admin"`、`type: "verify"` 严格匹配）。对话与额度接口都归为明确验证挑战（额度为 `risk_challenge`），文案明确写「语义推理人机验证」，不再误标成「滑块」或「原因未明限流」。
+- **本地熔断与恢复路径一致**：沿用原有本地风控冷却（默认 60 分钟），命中后本地拦截不再持续撞直连；`doctor --verify` 打开官方页面由用户手动完成验证，`doctor --resume`（`clearRiskCircuit`）解除冷却。未识别的子类型、缺失或错误的 `from` 仍归入普通拒绝、不开验证熔断；原有 `slide` 文案与行为保持兼容（`docs/RISK-CONTROL.md` 与 README 同步更新）。
+
+### 验证
+
+- `npm run check`：41 个测试文件、381 个用例全部通过（含新增样式 token 测试与风控/配额/HTTP 端到端用例），另通过客户端 bundle 冒烟与 `publish-checklist.mjs`（18/18）。
+- 主题 token 在宿主 `dsh-client-ui-theme@0.4.0-rc.1` 全部主题 CSS 中逐一核对存在；风控熔断本地拦截、`--resume` 解封与配额接口多分支负例均经额外用例实测。
+
+---
+
 ## 0.8.9 — 2026-12-28
 
 > 修复紧贴正文（句末标点后不换行）的 `doubao-tool` 工具围栏无法解析的问题（Issue #55 / PR #60）。适用宿主范围不变：DSH 0.3 与 0.4（已在 DSH `0.4.0-rc.1` 实测）。
