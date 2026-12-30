@@ -30,7 +30,7 @@ describe('/checkin route auto status & manual-sync hook', () => {
     let route: { handler: (req: IncomingMessage, res: ServerResponse) => Promise<void> } | undefined
     const webServer = { register: (r: typeof route) => { route = r; return () => {} } }
     registerDoubaoCheckinRoute({ webServer: webServer as never }, deps)
-    const call = async (method: string, body?: unknown, url = '/plugins/dsh-connect-doubao/checkin') => {
+    const call = async (method: string, body?: unknown, url = '/plugins/dsh-connect-doubao-mac/checkin') => {
       const headers: Record<string, string> = { host: '127.0.0.1:39517', 'x-dsh-doubao-write': '1' }
       const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
       const req = Object.assign({ method, url, headers }, { async *[Symbol.asyncIterator]() { for (const c of chunks) yield c } }) as unknown as IncomingMessage
@@ -74,7 +74,7 @@ describe('/checkin route auto status & manual-sync hook', () => {
     })
     const onManualSigned = vi.fn()
     const { call } = captureRoute({ onManualSigned })
-    const g = await call('GET', undefined, '/plugins/dsh-connect-doubao/checkin?force=1')
+    const g = await call('GET', undefined, '/plugins/dsh-connect-doubao-mac/checkin?force=1')
     expect(g.status).toBe(200)
     expect(checkinViewMock).toHaveBeenCalledWith({ force: true })
     expect(onManualSigned).toHaveBeenCalledWith('already')

@@ -83,8 +83,33 @@ interface CdpCookie {
   expires?: unknown
 }
 
-/** Candidate Chrome/Edge binary locations, covering both system and per-user installs. */
-export function browserCandidates(env: NodeJS.ProcessEnv = process.env): string[] {
+/** Candidate Chrome/Edge binary locations, covering macOS, Linux and Windows. */
+export function browserCandidates(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  if (platform === 'darwin') {
+    const home = env.HOME || homedir()
+    return [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+      join(home, 'Applications', 'Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'),
+      join(home, 'Applications', 'Microsoft Edge.app', 'Contents', 'MacOS', 'Microsoft Edge'),
+      join(home, 'Applications', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'),
+    ]
+  }
+  if (platform !== 'win32') {
+    return [
+      '/usr/bin/google-chrome',
+      '/usr/bin/google-chrome-stable',
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/usr/bin/microsoft-edge',
+      '/snap/bin/chromium',
+    ]
+  }
   const roots = [
     env.LOCALAPPDATA,
     env.ProgramFiles,
@@ -325,12 +350,20 @@ function buildCookieHeader(pairs: Map<string, string>): string {
 /** Kill a spawned browser including its renderer children. */
 function terminate(child: ChildProcess): void {
   if (child.pid === undefined) return
+  if (process.platform === 'win32') {
+    try {
+      // Windows: `child.kill()` leaves the renderer/gpu children behind, which
+      // keeps the user-data-dir locked and the next login fails to start.
+      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+    } catch {
+      try { child.kill() } catch { /* gone already */ }
+    }
+    return
+  }
   try {
-    // Windows: `child.kill()` leaves the renderer/gpu children behind, which
-    // keeps the user-data-dir locked and the next login fails to start.
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+    process.kill(-child.pid, 'SIGTERM')
   } catch {
-    try { child.kill() } catch { /* gone already */ }
+    try { child.kill('SIGTERM') } catch { /* gone already */ }
   }
 }
 
@@ -368,7 +401,7 @@ export async function browserLogin(options: BrowserLoginOptions = {}): Promise<B
     '--no-default-browser-check',
     '--disable-features=Translate',
     LOGIN_URL,
-  ], { stdio: 'ignore', detached: false })
+  ], { stdio: 'ignore', detached: process.platform !== 'win32' })
   child.once('exit', () => { childExited = true })
   child.once('error', (error) => { spawnError = error; childExited = true })
 
@@ -763,7 +796,7 @@ export async function captureBrowserFingerprint(
       '--no-first-run',
       '--no-default-browser-check',
       LOGIN_URL,
-    ], { stdio: 'ignore', detached: false })
+    ], { stdio: 'ignore', detached: process.platform !== 'win32' })
     say('已打开官方页面，正在读取它自己的请求身份…')
     wsUrl = await waitForChatTarget(port, Math.min(deadline, Date.now() + 20_000))
   } else {

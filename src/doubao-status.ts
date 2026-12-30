@@ -52,31 +52,31 @@ import {
 } from './doubao-service.ts'
 
 /** Route path, relative to the plugin mount point. */
-export const DOUBAO_QUOTA_PATH = '/plugins/dsh-connect-doubao/quota'
+export const DOUBAO_QUOTA_PATH = '/plugins/dsh-connect-doubao-mac/quota'
 
 /** Route serving the model checklist's catalog. */
-export const DOUBAO_CATALOG_PATH = '/plugins/dsh-connect-doubao/catalog'
+export const DOUBAO_CATALOG_PATH = '/plugins/dsh-connect-doubao-mac/catalog'
 
 /** Route serving live runtime session & token usage statistics. */
-export const DOUBAO_STATS_PATH = '/plugins/dsh-connect-doubao/stats'
+export const DOUBAO_STATS_PATH = '/plugins/dsh-connect-doubao-mac/stats'
 
 /** Route serving CLI login status and starting/cancelling QR login. */
-export const DOUBAO_CLI_PATH = '/plugins/dsh-connect-doubao/cli'
+export const DOUBAO_CLI_PATH = '/plugins/dsh-connect-doubao-mac/cli'
 
 /** Route serving live ACP warm session pool status and reset action. */
-export const DOUBAO_ACP_POOL_PATH = '/plugins/dsh-connect-doubao/acp-pool'
+export const DOUBAO_ACP_POOL_PATH = '/plugins/dsh-connect-doubao-mac/acp-pool'
 
 /** Route serving discovered official + local CLI skills. */
-export const DOUBAO_SKILLS_PATH = '/plugins/dsh-connect-doubao/skills'
+export const DOUBAO_SKILLS_PATH = '/plugins/dsh-connect-doubao-mac/skills'
 
 /** Route serving running upstream tasks, Plan approvals, and Goal status. */
-export const DOUBAO_TASKS_PATH = '/plugins/dsh-connect-doubao/tasks'
+export const DOUBAO_TASKS_PATH = '/plugins/dsh-connect-doubao-mac/tasks'
 
 /** Route serving cross-device Doubao cloud sessions (list/export/rename/delete). */
-export const DOUBAO_CLOUD_SESSIONS_PATH = '/plugins/dsh-connect-doubao/cloud-sessions'
+export const DOUBAO_CLOUD_SESSIONS_PATH = '/plugins/dsh-connect-doubao-mac/cloud-sessions'
 
 /** Route serving official CLI background service control & health diagnostics. */
-export const DOUBAO_SYSTEM_PATH = '/plugins/dsh-connect-doubao/system'
+export const DOUBAO_SYSTEM_PATH = '/plugins/dsh-connect-doubao-mac/system'
 
 /** Hostnames an inbound browser request may come from. */
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
@@ -384,7 +384,7 @@ export interface WebServerLike {
 }
 
 /** Route the card writes settings through. */
-export const DOUBAO_SAVE_PATH = '/plugins/dsh-connect-doubao/__save'
+export const DOUBAO_SAVE_PATH = '/plugins/dsh-connect-doubao-mac/__save'
 
 /**
  * Minimal shape of the `settings` service the presentation claim needs.
@@ -541,7 +541,7 @@ export function registerDoubaoSaveRoute(
 }
 
 /** Route serving per-model-call measured points consumption records. */
-export const DOUBAO_POINTS_USAGE_PATH = '/plugins/dsh-connect-doubao/points-usage'
+export const DOUBAO_POINTS_USAGE_PATH = '/plugins/dsh-connect-doubao-mac/points-usage'
 
 /** Register the read-only points-usage ledger route (GET view, POST `{action:'reset'}` clears). */
 export function registerDoubaoPointsUsageRoute(
@@ -663,7 +663,7 @@ export function registerDoubaoCatalogRoute(
  * ------------------------------------------------------------------ */
 
 /** Route the card reads the session state through, and starts a sign-in on. */
-export const DOUBAO_AUTH_PATH = '/plugins/dsh-connect-doubao/auth'
+export const DOUBAO_AUTH_PATH = '/plugins/dsh-connect-doubao-mac/auth'
 
 /**
  * The session payload.

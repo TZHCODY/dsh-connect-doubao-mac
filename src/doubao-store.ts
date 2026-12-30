@@ -51,7 +51,7 @@ import {
 
 /** Absolute path of the settings file. Mirrors where the credential cache lives. */
 export function settingsFilePath(): string {
-  return join(homedir(), '.dsh', 'dsh-connect-doubao.settings.json')
+  return join(homedir(), '.dsh', 'dsh-connect-doubao-mac.settings.json')
 }
 
 const VALID_SKILL_GROUPS = new Set<string>(ALL_SKILL_GROUPS)

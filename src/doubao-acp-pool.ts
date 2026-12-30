@@ -27,6 +27,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 import type { ChatRequestOptions, DoubaoChatResult, StreamCallbacks } from './doubao-types.ts'
 import { DoubaoUpstreamError } from './doubao-types.ts'
@@ -180,9 +181,11 @@ function unwrapJson(value: unknown): unknown {
  * Pure local JSON read — only invoked once per newly created warm ACP session.
  */
 function defaultReadDbValues(): Record<string, unknown> | undefined {
-  const localAppData = process.env.LOCALAPPDATA
-  if (!localAppData) return undefined
-  const root = join(localAppData, 'doubao_cli', 'doubao-cli-pc-login')
+  const root = process.platform === 'darwin'
+    ? join(homedir(), 'Library', 'Application Support', 'doubao_cli', 'doubao-cli-pc-login')
+    : process.env.LOCALAPPDATA
+      ? join(process.env.LOCALAPPDATA, 'doubao_cli', 'doubao-cli-pc-login')
+      : join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'doubao_cli', 'doubao-cli-pc-login')
   if (!existsSync(root)) return undefined
   try {
     for (const ent of readdirSync(root, { withFileTypes: true })) {
@@ -620,7 +623,7 @@ export class DoubaoAcpPool {
     try {
       await this.sendRequest(placeholder, 'initialize', {
         protocolVersion: 1,
-        clientInfo: { name: 'dsh-connect-doubao', version: '0.9.0' },
+        clientInfo: { name: 'dsh-connect-doubao-mac', version: '2.0.2-mac.1' },
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       }, ACP_HANDSHAKE_TIMEOUT_MS)
 

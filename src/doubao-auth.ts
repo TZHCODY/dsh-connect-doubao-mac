@@ -31,6 +31,7 @@
  * @module dsh-connect-doubao/auth
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync, rmSync, mkdtempSync } from 'node:fs'
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { tmpdir, homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -332,12 +333,61 @@ function dpapiCall(mode: 'protect' | 'unprotect', blob: Buffer): Buffer {
  * that could only invent failures for a session that still works.
  */
 const BROWSER_CACHE_FILENAME = 'doubao-credentials-browser.dpapi'
+const POSIX_CACHE_FILENAME = 'doubao-credentials-browser.seal'
+const POSIX_KEY_FILENAME = 'doubao-mac-seal.key'
+const POSIX_SEAL_MAGIC = Buffer.from('DSH1', 'ascii')
 
 function browserCachePath(): string {
-  return join(homedir(), '.dsh', BROWSER_CACHE_FILENAME)
+  const file = process.platform === 'win32' ? BROWSER_CACHE_FILENAME : POSIX_CACHE_FILENAME
+  return join(homedir(), '.dsh', file)
 }
 
-/** Seal browser-harvested cookies to disk. Throws on a DPAPI failure. */
+function posixKeyPath(): string {
+  return join(homedir(), '.dsh', POSIX_KEY_FILENAME)
+}
+
+function loadOrCreatePosixSealKey(create: boolean): Buffer {
+  const keyPath = posixKeyPath()
+  if (existsSync(keyPath)) {
+    const raw = readFileSync(keyPath)
+    if (raw.length === 32) return raw
+    throw new Error('macOS/POSIX 密封密钥长度无效')
+  }
+  if (!create) {
+    throw new Error('macOS/POSIX 密封密钥不存在')
+  }
+  mkdirSync(dirname(keyPath), { recursive: true })
+  const key = randomBytes(32)
+  writeFileSync(keyPath, key, { mode: 0o600 })
+  return key
+}
+
+function sealPayload(plain: Buffer): Buffer {
+  if (process.platform === 'win32') return dpapiCall('protect', plain)
+  const key = loadOrCreatePosixSealKey(true)
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const encrypted = Buffer.concat([cipher.update(plain), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return Buffer.concat([POSIX_SEAL_MAGIC, iv, tag, encrypted])
+}
+
+function unsealPayload(sealed: Buffer): Buffer {
+  if (process.platform === 'win32') return dpapiCall('unprotect', sealed)
+  const headerLen = POSIX_SEAL_MAGIC.length + 12 + 16
+  if (sealed.length < headerLen || !sealed.subarray(0, 4).equals(POSIX_SEAL_MAGIC)) {
+    throw new Error('AES-256-GCM 密封文件格式无效')
+  }
+  const key = loadOrCreatePosixSealKey(false)
+  const iv = sealed.subarray(4, 16)
+  const tag = sealed.subarray(16, 32)
+  const ciphertext = sealed.subarray(32)
+  const decipher = createDecipheriv('aes-256-gcm', key, iv)
+  decipher.setAuthTag(tag)
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()])
+}
+
+/** Seal browser-harvested cookies to disk. Throws on a sealing failure. */
 export function saveBrowserCredentials(pairs: Map<string, string>): void {
   const header = [...pairs.entries()].map(([name, value]) => `${name}=${value}`).join('; ')
   const payload = JSON.stringify({
@@ -346,7 +396,7 @@ export function saveBrowserCredentials(pairs: Map<string, string>): void {
     header,
     pairs: [...pairs.entries()],
   })
-  const sealed = dpapiCall('protect', Buffer.from(payload, 'utf8'))
+  const sealed = sealPayload(Buffer.from(payload, 'utf8'))
   mkdirSync(dirname(browserCachePath()), { recursive: true })
   writeFileSync(browserCachePath(), sealed, { mode: 0o600 })
 }
@@ -376,7 +426,7 @@ function readBrowserCredentials():
 
   let parsed: { header?: unknown; pairs?: unknown }
   try {
-    const json = dpapiCall('unprotect', sealed).toString('utf8')
+    const json = unsealPayload(sealed).toString('utf8')
     parsed = JSON.parse(json) as { header?: unknown; pairs?: unknown }
   } catch (error: unknown) {
     return {

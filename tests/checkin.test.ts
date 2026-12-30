@@ -74,7 +74,7 @@ describe('checkin view mapping', () => {
 
 describe('checkin route contract', () => {
   it('mounts under the plugin namespace', () => {
-    expect(DOUBAO_CHECKIN_PATH).toBe('/plugins/dsh-connect-doubao/checkin')
+    expect(DOUBAO_CHECKIN_PATH).toBe('/plugins/dsh-connect-doubao-mac/checkin')
   })
 
   it('keeps the campaign group the endpoints expect', () => {

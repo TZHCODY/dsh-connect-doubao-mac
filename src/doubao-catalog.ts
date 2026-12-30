@@ -28,10 +28,10 @@ import { readFileSync } from 'node:fs'
  */
 
 /** Provider route id this bundle owns. */
-export const DOUBAO_PROVIDER = 'doubao'
+export const DOUBAO_PROVIDER = 'doubao-mac'
 
 /** Shown in the DSH model picker. */
-export const DOUBAO_PROVIDER_DISPLAY_NAME = '豆包（Doubao）'
+export const DOUBAO_PROVIDER_DISPLAY_NAME = '豆包（Doubao macOS）'
 
 /**
  * How much context a Doubao conversation holds, in tokens.

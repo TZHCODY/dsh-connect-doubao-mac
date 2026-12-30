@@ -30,6 +30,7 @@
  * @module dsh-connect-doubao/profile
  */
 import { existsSync, readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
@@ -270,6 +271,33 @@ function scanForProfiles(
  */
 export function listDoubaoProfiles(deps: ProfileProbeDeps = {}): DoubaoProfileLocation[] {
   const platform = deps.platform ?? process.platform
+  if (platform === 'darwin') {
+    const env = deps.env ?? process.env
+    const out: DoubaoProfileLocation[] = []
+    const seen = new Set<string>()
+    const pushDarwin = (dir: string | undefined, source: ProfileSource): void => {
+      if (dir === undefined) return
+      const key = dir.replace(/\/+$/, '')
+      if (seen.has(key)) return
+      seen.add(key)
+      out.push({ dir, source })
+    }
+    const manual = deps.manual ?? manualOverride
+    if (manual !== undefined) pushDarwin(resolveUserProvided(manual), 'manual')
+    const override = env[PROFILE_ENV]
+    if (typeof override === 'string') pushDarwin(resolveUserProvided(override), 'env')
+    const home = env.HOME || homedir()
+    const darwinBases = deps.appDataBases ?? [
+      join(home, 'Library', 'Application Support', 'DoubaoWork'),
+      join(home, 'Library', 'Application Support', 'Doubao'),
+    ]
+    for (const base of darwinBases) {
+      if (looksLikeProfile(base) || existsSync(join(base, 'Local State')) || existsSync(join(base, 'Default', 'Preferences'))) {
+        pushDarwin(base, 'appdata')
+      }
+    }
+    return out
+  }
   if (platform !== 'win32') return []
   const env = deps.env ?? process.env
   const now = deps.now ?? Date.now

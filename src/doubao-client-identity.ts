@@ -34,7 +34,8 @@
  * colleague's machine), the previous constants stay as the fallback and
  * nothing throws.
  */
-import { readFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -52,8 +53,17 @@ export interface InstalledClientIdentity {
 }
 
 function appCandidates(): string[] {
+  if (process.platform === 'darwin') {
+    return [
+      process.env.DOUBAO_CLIENT_APP,
+      '/Applications/DoubaoWork.app',
+      '/Applications/Doubao.app',
+      join(homedir(), 'Applications', 'DoubaoWork.app'),
+      join(homedir(), 'Applications', 'Doubao.app'),
+    ].filter((value): value is string => typeof value === 'string' && value !== '')
+  }
   const local = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
-  const programFiles = process.env.PROGRAMFILES ?? 'C:\Program Files'
+  const programFiles = process.env.PROGRAMFILES ?? 'C:\\Program Files'
   return [
     process.env.DOUBAO_CLIENT_APP,
     'E:\\DoubaoWork\\app',
@@ -65,6 +75,14 @@ function appCandidates(): string[] {
 }
 
 function userDataCandidates(): string[] {
+  if (process.platform === 'darwin') {
+    const appSupport = join(homedir(), 'Library', 'Application Support')
+    return [
+      process.env.DOUBAO_CLIENT_USER_DATA,
+      join(appSupport, 'DoubaoWork'),
+      join(appSupport, 'Doubao'),
+    ].filter((value): value is string => typeof value === 'string' && value !== '')
+  }
   const local = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
   return [
     process.env.DOUBAO_CLIENT_USER_DATA,
@@ -94,6 +112,25 @@ export function readInstalledClientIdentity(): InstalledClientIdentity {
   }
 
   for (const dir of appCandidates()) {
+    if (process.platform === 'darwin' && dir.endsWith('.app')) {
+      const plist = join(dir, 'Contents', 'Info.plist')
+      if (existsSync(plist)) {
+        try {
+          const version = execFileSync('defaults', ['read', plist, 'CFBundleShortVersionString'], {
+            encoding: 'utf8',
+            timeout: 2000,
+          }).trim()
+          if (/^\d+(\.\d+)*$/.test(version)) {
+            identity.pcVersion = version
+            identity.sources.push(plist)
+          }
+        } catch {
+          // Unreadable Info.plist — continue.
+        }
+      }
+      if (identity.pcVersion) break
+      continue
+    }
     const manifest = readJson(join(dir, 'manifest.json')) as { version?: unknown } | undefined
     const version = typeof manifest?.version === 'string' ? manifest.version.trim() : ''
     if (/^\d+(\.\d+)*$/.test(version)) {

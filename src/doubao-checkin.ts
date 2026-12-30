@@ -20,7 +20,7 @@ import { absorbSetCookies, browserFingerprint, buildHeaders, currentCookieValue 
 import { loadDoubaoCredentials } from './doubao-auth.ts'
 
 /** Route path, relative to the plugin mount point. */
-export const DOUBAO_CHECKIN_PATH = '/plugins/dsh-connect-doubao/checkin'
+export const DOUBAO_CHECKIN_PATH = '/plugins/dsh-connect-doubao-mac/checkin'
 
 /** The campaign group. Changes when Doubao rotates the promotion. */
 export const CAMPAIGN_GROUP = 'pc_incentive_task_mvp_v3'

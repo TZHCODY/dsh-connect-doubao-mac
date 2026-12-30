@@ -25,7 +25,7 @@ export const POINTS_LEDGER_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
 /** Default on-disk persistence path for the measured points ledger. */
 export function pointsLedgerFilePath(): string {
-  return join(homedir(), '.dsh', 'dsh-connect-doubao-points-ledger.json')
+  return join(homedir(), '.dsh', 'dsh-connect-doubao-mac-points-ledger.json')
 }
 
 export interface PointsUsageEntry {

@@ -63,7 +63,10 @@ describe('login & DPAPI credential fixes', () => {
     })).toBe('signed_out')
 
     mkdirSync(join(home, '.dsh'), { recursive: true })
-    writeFileSync(join(home, '.dsh', 'doubao-credentials-browser.dpapi'), Buffer.from('corrupt-dpapi-blob'))
+    const cacheFile = process.platform === 'win32'
+      ? 'doubao-credentials-browser.dpapi'
+      : 'doubao-credentials-browser.seal'
+    writeFileSync(join(home, '.dsh', cacheFile), Buffer.from('corrupt-sealed-blob'))
     const corrupt = loadDoubaoCredentials({ force: true })
     expect(corrupt.ok).toBe(false)
     expect(corrupt.reason).toContain('无法解密')
@@ -105,12 +108,41 @@ describe('login & DPAPI credential fixes', () => {
     20_000,
   )
 
+  it.skipIf(process.platform === 'win32')(
+    'seals & unseals via AES-256-GCM on macOS/POSIX and rejects incomplete core cookies',
+    () => {
+      const coreOnly = new Map(CORE_AUTH_COOKIE_NAMES.map((name) => [name, `val-${name}`]))
+      saveBrowserCredentials(coreOnly)
+      const loaded = loadBrowserCredentials()
+      expect(loaded?.ok).toBe(true)
+      expect(loaded?.pairs.get('sessionid')).toBe('val-sessionid')
+
+      const incomplete = new Map<string, string>([
+        ['sessionid', 's1'],
+        ['sessionid_ss', 's2'],
+        ['sid_tt', 's3'],
+      ])
+      saveBrowserCredentials(incomplete)
+      expect(loadBrowserCredentials()).toBeUndefined()
+      const failed = loadDoubaoCredentials({ force: true })
+      expect(failed.ok).toBe(false)
+      expect(failed.reason).toContain('uid_tt')
+    },
+  )
+
+  it('includes macOS Chrome/Edge app paths in browserCandidates on darwin', () => {
+    const candidates = browserCandidates({ HOME: '/Users/alice' }, 'darwin')
+    expect(candidates).toContain('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    expect(candidates).toContain('/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge')
+    expect(candidates).toContain('/Users/alice/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+  })
+
   it('includes per-user LOCALAPPDATA Chrome/Edge install paths in browserCandidates', () => {
     const candidates = browserCandidates({
       LOCALAPPDATA: 'C:\\Users\\Alice\\AppData\\Local',
       ProgramFiles: 'D:\\Programs',
       'ProgramFiles(x86)': 'D:\\Programs (x86)',
-    })
+    }, 'win32')
     expect(candidates).toContain('C:\\Users\\Alice\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe')
     expect(candidates).toContain('C:\\Users\\Alice\\AppData\\Local\\Microsoft\\Edge\\Application\\msedge.exe')
     expect(candidates).toContain('D:\\Programs\\Google\\Chrome\\Application\\chrome.exe')

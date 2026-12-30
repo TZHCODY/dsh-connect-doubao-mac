@@ -74,7 +74,7 @@ function freshState(date: string): DayState {
 }
 
 export function defaultAutoCheckinStateFile(): string {
-  return join(homedir(), '.dsh', 'dsh-connect-doubao-autocheckin.json')
+  return join(homedir(), '.dsh', 'dsh-connect-doubao-mac-autocheckin.json')
 }
 
 function loadPersistedState(file: string, today: string): DayState | undefined {

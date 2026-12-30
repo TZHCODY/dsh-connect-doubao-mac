@@ -85,7 +85,7 @@ describe('Stream pacing math for DSH native sessionStats TPS', () => {
     let outputTokens = 0
     let assembledText = ''
     for await (const c of adapter.stream({
-      provider: 'doubao',
+      provider: 'doubao-mac',
       model: 'seed-2-2-preview',
       messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
       tools: tools.map((t) => ({
@@ -135,7 +135,7 @@ describe('Stream pacing math for DSH native sessionStats TPS', () => {
     let outputTokens = 0
     let sawToolCall = false
     for await (const c of adapter.stream({
-      provider: 'doubao',
+      provider: 'doubao-mac',
       model: 'seed-2-2-preview',
       messages: [{ role: 'user', content: [{ type: 'text', text: 'read index' }] }],
       tools: tools.map((t) => ({

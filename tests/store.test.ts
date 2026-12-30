@@ -168,6 +168,6 @@ describe('withStoredSettings', () => {
 
 describe('settingsFilePath', () => {
   it('lives next to the credential cache under ~/.dsh', () => {
-    expect(settingsFilePath()).toMatch(/[\\/]\.dsh[\\/]dsh-connect-doubao\.settings\.json$/)
+    expect(settingsFilePath()).toMatch(/[\\/]\.dsh[\\/]dsh-connect-doubao-mac\.settings\.json$/)
   })
 })

@@ -200,7 +200,7 @@ export const Config = z.object({
   autoCheckin: z.boolean().default(false).volatile()
     .description('每天自动签到并领取奖励（北京时间 09:00 后，每小时重试一次，最多 3 次）。签到本身是幂等的，重复调用不会重复发奖。默认关闭。'),
   profileDir: z.string().default('').volatile()
-    .description('豆包客户端 User Data 目录。留空表示自动探测（%LOCALAPPDATA%、%APPDATA%、运行中客户端的 --user-data-dir、全盘扫描）。只有当豆包把数据放在自动探测找不到的位置时才需要填。'),
+    .description('豆包客户端 User Data 目录。留空表示自动探测（macOS: ~/Library/Application Support/Doubao(Work)；Windows: %LOCALAPPDATA%、%APPDATA%、运行中客户端的 --user-data-dir、全盘扫描）。只有当豆包把数据放在自动探测找不到的位置时才需要填。'),
 })
 
 /** DSH 0.3 updates these references in place before notifying the plugin. */

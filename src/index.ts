@@ -75,8 +75,8 @@ import { registerAutoCheckin } from './doubao-auto-checkin.ts'
 import { writeStoredSetting, readStoredSettings, withStoredSettings } from './doubao-store.ts'
 import type { DoubaoLoaderSettings, DoubaoSettings } from './doubao-config.ts'
 
-export const PLUGIN_ID = 'dsh-connect-doubao'
-export const PLUGIN_NAME = 'DSH Connect Doubao'
+export const PLUGIN_ID = 'dsh-connect-doubao-mac'
+export const PLUGIN_NAME = 'DSH Connect Doubao (macOS)'
 
 /**
  * Diagnostic trail for the settings-presentation registration.

@@ -45,7 +45,7 @@ export function normalizeDoubaoModelId(modelId: string | undefined): string | un
   if (typeof modelId !== 'string') return undefined
   const trimmed = modelId.trim()
   if (trimmed === '') return undefined
-  return trimmed.replace(/^doubao\//i, '')
+  return trimmed.replace(/^doubao(?:-mac)?\//i, '')
 }
 
 export function findCatalogModelEntry(

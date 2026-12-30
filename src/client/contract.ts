@@ -13,25 +13,25 @@
  */
 
 /** Route the card reads, relative to the Harness web server origin. */
-export const DOUBAO_QUOTA_PATH = '/plugins/dsh-connect-doubao/quota'
+export const DOUBAO_QUOTA_PATH = '/plugins/dsh-connect-doubao-mac/quota'
 
 /** Per-model-call points consumption ledger route. */
-export const DOUBAO_POINTS_USAGE_PATH = '/plugins/dsh-connect-doubao/points-usage'
+export const DOUBAO_POINTS_USAGE_PATH = '/plugins/dsh-connect-doubao-mac/points-usage'
 
 /** Live ACP warm session pool status & reset route. */
-export const DOUBAO_ACP_POOL_PATH = '/plugins/dsh-connect-doubao/acp-pool'
+export const DOUBAO_ACP_POOL_PATH = '/plugins/dsh-connect-doubao-mac/acp-pool'
 
 /** Official + local CLI skills discovery route. */
-export const DOUBAO_SKILLS_PATH = '/plugins/dsh-connect-doubao/skills'
+export const DOUBAO_SKILLS_PATH = '/plugins/dsh-connect-doubao-mac/skills'
 
 /** Running upstream tasks, Plan approvals & active Goal route. */
-export const DOUBAO_TASKS_PATH = '/plugins/dsh-connect-doubao/tasks'
+export const DOUBAO_TASKS_PATH = '/plugins/dsh-connect-doubao-mac/tasks'
 
 /** Cross-device Doubao cloud sessions route. */
-export const DOUBAO_CLOUD_SESSIONS_PATH = '/plugins/dsh-connect-doubao/cloud-sessions'
+export const DOUBAO_CLOUD_SESSIONS_PATH = '/plugins/dsh-connect-doubao-mac/cloud-sessions'
 
 /** Official CLI background service control & diagnostics route. */
-export const DOUBAO_SYSTEM_PATH = '/plugins/dsh-connect-doubao/system'
+export const DOUBAO_SYSTEM_PATH = '/plugins/dsh-connect-doubao-mac/system'
 
 export interface AcpPoolSessionView {
   key: string
@@ -393,7 +393,7 @@ export interface DoubaoCatalogView {
 }
 
 /** Host-side route serving the catalog for the checklist. */
-export const DOUBAO_CATALOG_PATH = '/plugins/dsh-connect-doubao/catalog'
+export const DOUBAO_CATALOG_PATH = '/plugins/dsh-connect-doubao-mac/catalog'
 
 /**
  * The Host-side settings WRITE route.
@@ -404,7 +404,7 @@ export const DOUBAO_CATALOG_PATH = '/plugins/dsh-connect-doubao/catalog'
  * process with `settings.mutate` — the path `dsh-connect-workbuddy` and
  * `dsh-connect-trae` also use.
  */
-export const DOUBAO_SAVE_PATH = '/plugins/dsh-connect-doubao/__save'
+export const DOUBAO_SAVE_PATH = '/plugins/dsh-connect-doubao-mac/__save'
 
 /** Settings field holding the automatic sign-in switch. */
 export const DOUBAO_AUTO_CHECKIN_FIELD = 'autoCheckin'
@@ -524,10 +524,10 @@ export function clampPercent(value: number | undefined): number {
  * ------------------------------------------------------------------ */
 
 /** Host route that reports the session and runs a browser sign-in on POST. */
-export const DOUBAO_AUTH_PATH = '/plugins/dsh-connect-doubao/auth'
+export const DOUBAO_AUTH_PATH = '/plugins/dsh-connect-doubao-mac/auth'
 
 /** Host route that reports official Doubao CLI login state and runs QR login. */
-export const DOUBAO_CLI_PATH = '/plugins/dsh-connect-doubao/cli'
+export const DOUBAO_CLI_PATH = '/plugins/dsh-connect-doubao-mac/cli'
 
 /** Payload `GET|POST {DOUBAO_CLI_PATH}` returns. Never carries cookies. */
 export interface DoubaoCliView {
@@ -563,7 +563,7 @@ export interface DoubaoAuthView {
  * ------------------------------------------------------------------ */
 
 /** Host route serving runtime session & token usage statistics. */
-export const DOUBAO_STATS_PATH = '/plugins/dsh-connect-doubao/stats'
+export const DOUBAO_STATS_PATH = '/plugins/dsh-connect-doubao-mac/stats'
 
 export interface DoubaoContextWindowUsageView {
   systemPrompt: number
@@ -655,7 +655,7 @@ export interface DoubaoStatsView {
  * ------------------------------------------------------------------ */
 
 /** Host route serving the daily sign-in state and performing the sign-in. */
-export const DOUBAO_CHECKIN_PATH = '/plugins/dsh-connect-doubao/checkin'
+export const DOUBAO_CHECKIN_PATH = '/plugins/dsh-connect-doubao-mac/checkin'
 
 /**
  * Today's sign-in state.

@@ -96,8 +96,15 @@ export function resolveCliBinary(): string {
     const native = join(process.env.LOCALAPPDATA, 'doubao_cli', 'app', 'current', 'doubao.exe')
     if (existsSync(native)) return native
   } else if (process.platform === 'darwin') {
-    const native = join(homedir(), 'Library', 'Application Support', 'doubao_cli', 'app', 'current', 'doubao')
-    if (existsSync(native)) return native
+    const candidates = [
+      join(homedir(), 'Library', 'Application Support', 'doubao_cli', 'app', 'current', 'doubao'),
+      '/opt/homebrew/bin/doubao',
+      '/usr/local/bin/doubao',
+      join(homedir(), '.local', 'bin', 'doubao'),
+    ]
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) return candidate
+    }
   } else {
     const native = join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'doubao_cli', 'app', 'current', 'doubao')
     if (existsSync(native)) return native
@@ -321,11 +328,18 @@ function readUpstreamMenuMeta(): { windowMap: Record<string, number>; rateMap: R
     if (rate !== undefined) rateMap[key] = rate
   }
   const localAppData = process.env.LOCALAPPDATA
-  if (localAppData) {
-    const candidates = [
-      join(localAppData, 'DoubaoWork', 'User Data', 'Default', 'Preferences'),
-      join(localAppData, 'Doubao', 'User Data', 'Default', 'Preferences'),
-    ]
+  const candidates = process.platform === 'darwin'
+    ? [
+        join(homedir(), 'Library', 'Application Support', 'DoubaoWork', 'Default', 'Preferences'),
+        join(homedir(), 'Library', 'Application Support', 'Doubao', 'Default', 'Preferences'),
+      ]
+    : localAppData
+      ? [
+          join(localAppData, 'DoubaoWork', 'User Data', 'Default', 'Preferences'),
+          join(localAppData, 'Doubao', 'User Data', 'Default', 'Preferences'),
+        ]
+      : []
+  if (candidates.length > 0) {
     for (const prefFile of candidates) {
       if (!existsSync(prefFile)) continue
       try {
@@ -602,7 +616,7 @@ export interface CliStreamTurnResult {
   events: unknown[]
 }
 
-/** Kill a CLI child and its Windows child tree on abort/timeout. */
+/** Kill a CLI child and its child tree on abort/timeout. */
 export function killCliProcessTree(child: ChildProcess): void {
   try { child.kill('SIGKILL') } catch { /* already gone */ }
   if (process.platform === 'win32' && child.pid !== undefined && child.pid > 0) {
@@ -615,6 +629,8 @@ export function killCliProcessTree(child: ChildProcess): void {
     } catch {
       // taskkill missing — direct kill already ran.
     }
+  } else if (child.pid !== undefined && child.pid > 0) {
+    try { process.kill(-child.pid, 'SIGKILL') } catch { /* not a process group leader */ }
   }
 }
 
@@ -1147,9 +1163,11 @@ function parseTrajectoryImageLinks(text: string): { generated: string[]; exclude
 function collectSessionImageLinksDetail(sessionId: string): { generated: string[]; excludedRefs: Set<string> } {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(sessionId)) return { generated: [], excludedRefs: new Set() }
   const base = process.env.DSH_DOUBAO_CLI_AGENT_MODE_DIR ??
-    (process.env.LOCALAPPDATA
-      ? join(process.env.LOCALAPPDATA, 'doubao_cli', 'agent_mode')
-      : join(homedir(), '.local', 'share', 'doubao_cli', 'agent_mode'))
+    (process.platform === 'darwin'
+      ? join(homedir(), 'Library', 'Application Support', 'doubao_cli', 'agent_mode')
+      : process.env.LOCALAPPDATA
+        ? join(process.env.LOCALAPPDATA, 'doubao_cli', 'agent_mode')
+        : join(homedir(), '.local', 'share', 'doubao_cli', 'agent_mode'))
   if (!existsSync(base)) return { generated: [], excludedRefs: new Set() }
 
   const sessionDirs: string[] = []

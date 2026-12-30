@@ -310,7 +310,7 @@ describe('Phase 1: settings.section.icon, Dialog Mini-Card v2, and 4-Tab Setting
     apply(fakeCtx as never)
     const iconReg = registrations.find((r) => r.options.name === 'settings.section.icon')
     expect(iconReg).toBeDefined()
-    expect(iconReg?.options.id).toBe('dsh-connect-doubao')
+    expect(iconReg?.options.id).toBe('dsh-connect-doubao-mac')
     expect(iconReg?.component).toBe(DoubaoNavIcon)
 
     const iconTree = inspectTree(DoubaoNavIcon({ size: 18, active: true }))
