@@ -1453,6 +1453,12 @@ export function resetCliAcpPool(forceAll = false): AcpPoolStatusView {
   return acpPoolStatus()
 }
 
+/** Evict warm ACP sessions bound to disposed subagent keys / cloud conversation IDs. */
+export function evictCliAcpSessions(sessionKeys: readonly string[], conversationIds: readonly string[]): number {
+  if (defaultAcpPool === undefined) return 0
+  return defaultAcpPool.evictMatching(sessionKeys, conversationIds)
+}
+
 /** @internal Test seam — inject a fake ACP chat implementation (pass undefined to clear). */
 export function __setAcpChatImplForTests(fn: AcpChatFn | undefined): void {
   acpChatOverride = fn

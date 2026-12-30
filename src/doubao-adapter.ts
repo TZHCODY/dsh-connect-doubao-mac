@@ -269,8 +269,26 @@ export function createDoubaoAdapter(options: DoubaoAdapterOptions): DoubaoAdapte
       },
     },
     getModels: buildModels,
-    stream: (model, context, streamOptions) => api.stream(model, context, streamOptions),
-    streamSimple: (model, context, streamOptions) => api.streamSimple(model, context, streamOptions),
+    stream: (model, context, streamOptions) => {
+      const sid = streamOptions?.sessionId
+      const mergedOptions = typeof sid === 'string' && sid.trim() !== ''
+        ? {
+            ...streamOptions,
+            headers: { ...(streamOptions?.headers ?? {}), 'x-dsh-session-id': sid.trim() },
+          }
+        : streamOptions
+      return api.stream(model, context, mergedOptions)
+    },
+    streamSimple: (model, context, streamOptions) => {
+      const sid = streamOptions?.sessionId
+      const mergedOptions = typeof sid === 'string' && sid.trim() !== ''
+        ? {
+            ...streamOptions,
+            headers: { ...(streamOptions?.headers ?? {}), 'x-dsh-session-id': sid.trim() },
+          }
+        : streamOptions
+      return api.streamSimple(model, context, mergedOptions)
+    },
   }
 
   const profile: ResolvedPiAiProviderProfile = {

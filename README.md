@@ -1,3 +1,28 @@
+# DSH Connect Doubao (macOS) · `dsh-connect-doubao-mac`
+
+> **macOS Fork（v2.1.0-mac.1）**：基于 [Wahwayhale/dsh-connect-doubao](https://github.com/Wahwayhale/dsh-connect-doubao) `v2.0.2`（MIT）适配 macOS，并补齐工作流安全与自动清理能力；保留原 Windows 分支，可与 `dsh-doubao-dock` 并存（独立插件 ID `dsh-connect-doubao-mac`、Provider `doubao-mac`、路由 `/plugins/dsh-connect-doubao-mac/*`）。
+>
+> ### 本 Fork 新增与适配
+> - **macOS 完整适配**：非 Windows 平台改用 AES-256-GCM 本机密封 Cookie（`~/.dsh/doubao-credentials-browser.seal`，密钥 `~/.dsh/doubao-mac-seal.key` `0600`）；适配 macOS Chrome / Edge / Chromium / Brave 路径与 POSIX 进程组清理；自动探测 Homebrew `/opt/homebrew/bin/doubao`、`Doubao(Work).app` `Info.plist` / `Local State` / `Preferences`、`doubao_cli/agent_mode` 与 `db_storage.json`。
+> - **子代理云端会话自动删除（`deleteSubagentConversations`，默认 `true`）**：通过 `x-dsh-session-id` 精准追踪子代理创建的所有 shim `sessionKey` 与豆包云端 `conversationId`，在 `agent/disposed` 时驱逐对应 ACP 常驻会话并调用 `doubao delete <id> --yes` 自动清理云端记录。
+> - **插件级工具隔离与白名单（`isolatePluginTools`，默认 `true`；`allowedPluginTools`，默认 `[]`）**：仅放行 Harness 核心工具、本插件 `doubao_*` 原生工具与 `allowedPluginTools` 中的精确工具名（不支持通配符/前缀），丢弃重复歧义声明，并在 prompt 契约、`declaredTools`、`parseToolCalls` 三层同步拦截。
+> - **构建修复**：`tsdown.config.ts` 中 `__ModuleLoader__.load` ID 正确注册为 `dsh-connect-doubao-mac`。
+>
+> ### 快速配置（`~/.dsh/dsh-connect-doubao-mac.settings.json`）
+> ```json
+> {
+>   "toolEmulation": true,
+>   "isolatePluginTools": true,
+>   "allowedPluginTools": ["scholarly_search", "scholarly_get", "scholarly_verify", "scholarly_cite"],
+>   "deleteSubagentConversations": true,
+>   "autoCheckin": true
+> }
+> ```
+>
+> 以下为上游原版说明。
+
+---
+
 # DSH Connect Doubao
 
 [![npm version](https://img.shields.io/npm/v/dsh-connect-doubao.svg)](https://www.npmjs.com/package/dsh-connect-doubao)

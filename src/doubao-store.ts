@@ -36,10 +36,13 @@ import { dirname, join } from 'node:path'
 import {
   ACP_DEFAULT_MODE_FIELD,
   ALL_SKILL_GROUPS,
+  ALLOWED_PLUGIN_TOOLS_FIELD,
   AUTO_CHECKIN_FIELD,
+  DELETE_SUBAGENT_CONVERSATIONS_FIELD,
   ENABLED_MODEL_IDS_FIELD,
   ENABLED_SKILL_GROUPS_FIELD,
   EXTRA_SKILL_DIRS_FIELD,
+  ISOLATE_PLUGIN_TOOLS_FIELD,
   LOW_POINTS_THRESHOLD_FIELD,
   PROFILE_DIR_FIELD,
   SHOW_NON_DOUBAO_TRIGGER_FIELD,
@@ -81,6 +84,11 @@ function normalise(raw: unknown): Partial<DoubaoSettings> {
   if (rec?.acpDefaultMode === 'default' || rec?.acpDefaultMode === 'plan') {
     out.acpDefaultMode = rec.acpDefaultMode
   }
+  if (Array.isArray(rec?.allowedPluginTools)) {
+    out.allowedPluginTools = [...new Set(rec.allowedPluginTools.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map(t => t.trim()))]
+  }
+  if (typeof rec?.isolatePluginTools === 'boolean') out.isolatePluginTools = rec.isolatePluginTools
+  if (typeof rec?.deleteSubagentConversations === 'boolean') out.deleteSubagentConversations = rec.deleteSubagentConversations
   return out
 }
 
@@ -136,6 +144,12 @@ export function withStoredSettings(config: unknown, path: string = settingsFileP
   if (extraDirs !== undefined) merged.extraSkillDirs = extraDirs
   const acpMode = stored.acpDefaultMode ?? baseExtra.acpDefaultMode
   if (acpMode !== undefined) merged.acpDefaultMode = acpMode
+  const allowedTools = stored.allowedPluginTools ?? baseExtra.allowedPluginTools
+  if (allowedTools !== undefined) merged.allowedPluginTools = allowedTools
+  const isolateTools = stored.isolatePluginTools ?? baseExtra.isolatePluginTools
+  if (isolateTools !== undefined) merged.isolatePluginTools = isolateTools
+  const deleteSub = stored.deleteSubagentConversations ?? baseExtra.deleteSubagentConversations
+  if (deleteSub !== undefined) merged.deleteSubagentConversations = deleteSub
   return merged
 }
 
@@ -162,6 +176,9 @@ export function writeStoredSetting(
     ENABLED_SKILL_GROUPS_FIELD,
     EXTRA_SKILL_DIRS_FIELD,
     ACP_DEFAULT_MODE_FIELD,
+    ALLOWED_PLUGIN_TOOLS_FIELD,
+    ISOLATE_PLUGIN_TOOLS_FIELD,
+    DELETE_SUBAGENT_CONVERSATIONS_FIELD,
   ])
   if (!persistable.has(field)) {
     throw new Error(`field ${field} is not persistable`)
@@ -199,6 +216,17 @@ export function writeStoredSetting(
   } else if (field === ACP_DEFAULT_MODE_FIELD) {
     if (value !== 'default' && value !== 'plan') throw new Error(`invalid value for ${field}`)
     next.acpDefaultMode = value
+  } else if (field === ALLOWED_PLUGIN_TOOLS_FIELD) {
+    if (!Array.isArray(value) || !value.every(entry => typeof entry === 'string')) {
+      throw new Error(`invalid value for ${field}`)
+    }
+    next.allowedPluginTools = [...new Set(value.map(s => s.trim()).filter(Boolean))]
+  } else if (field === ISOLATE_PLUGIN_TOOLS_FIELD) {
+    if (typeof value !== 'boolean') throw new Error(`invalid value for ${field}`)
+    next.isolatePluginTools = value
+  } else if (field === DELETE_SUBAGENT_CONVERSATIONS_FIELD) {
+    if (typeof value !== 'boolean') throw new Error(`invalid value for ${field}`)
+    next.deleteSubagentConversations = value
   } else {
     if (typeof value !== 'string') throw new Error(`invalid value for ${field}`)
     next.profileDir = value

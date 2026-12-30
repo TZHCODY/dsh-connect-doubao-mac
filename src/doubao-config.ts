@@ -76,6 +76,12 @@ export interface DoubaoSettings {
   extraSkillDirs?: string[]
   /** Default ACP execution mode (`default` isolated or `plan` plan-first). */
   acpDefaultMode?: 'default' | 'plan'
+  /** Exact names of third-party plugin tools allowed through isolation (no wildcards). */
+  allowedPluginTools?: string[]
+  /** Isolate third-party plugin/MCP tools not in core Harness or `allowedPluginTools` (default true). */
+  isolatePluginTools?: boolean
+  /** Auto-delete Doubao cloud conversations & evict warm ACP sessions when subagents dispose (default true). */
+  deleteSubagentConversations?: boolean
 }
 
 /** The settings field holding the tool-emulation switch. */
@@ -101,6 +107,15 @@ export const EXTRA_SKILL_DIRS_FIELD = 'extraSkillDirs'
 
 /** Settings field: default ACP execution mode. */
 export const ACP_DEFAULT_MODE_FIELD = 'acpDefaultMode'
+
+/** Settings field: exact allow-list of extra plugin tool names. */
+export const ALLOWED_PLUGIN_TOOLS_FIELD = 'allowedPluginTools'
+
+/** Settings field: whether to isolate non-core plugin tools. */
+export const ISOLATE_PLUGIN_TOOLS_FIELD = 'isolatePluginTools'
+
+/** Settings field: whether to delete cloud conversations when subagents dispose. */
+export const DELETE_SUBAGENT_CONVERSATIONS_FIELD = 'deleteSubagentConversations'
 
 /** All valid upstream official skill group ids. */
 export const ALL_SKILL_GROUPS = [
@@ -157,6 +172,23 @@ export function acpDefaultModeOf(config: unknown): 'default' | 'plan' {
   return raw === 'plan' ? 'plan' : 'default'
 }
 
+/** Read explicit third-party plugin tool allow-list (exact names only, deduplicated). */
+export function allowedPluginToolsOf(config: unknown): string[] {
+  const raw = (config as { allowedPluginTools?: unknown } | undefined)?.allowedPluginTools
+  if (!Array.isArray(raw)) return []
+  return [...new Set(raw.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()))]
+}
+
+/** Read whether plugin tool isolation is active; default true. */
+export function isolatePluginToolsOf(config: unknown): boolean {
+  return (config as { isolatePluginTools?: unknown } | undefined)?.isolatePluginTools !== false
+}
+
+/** Read whether subagent cloud conversations are deleted on dispose; default true. */
+export function deleteSubagentConversationsOf(config: unknown): boolean {
+  return (config as { deleteSubagentConversations?: unknown } | undefined)?.deleteSubagentConversations !== false
+}
+
 /** Read the automatic sign-in switch out of a config snapshot; default false. */
 export function autoCheckinOf(config: unknown): boolean {
   return (config as { autoCheckin?: unknown } | undefined)?.autoCheckin === true
@@ -201,6 +233,12 @@ export const Config = z.object({
     .description('每天自动签到并领取奖励（北京时间 09:00 后，每小时重试一次，最多 3 次）。签到本身是幂等的，重复调用不会重复发奖。默认关闭。'),
   profileDir: z.string().default('').volatile()
     .description('豆包客户端 User Data 目录。留空表示自动探测（macOS: ~/Library/Application Support/Doubao(Work)；Windows: %LOCALAPPDATA%、%APPDATA%、运行中客户端的 --user-data-dir、全盘扫描）。只有当豆包把数据放在自动探测找不到的位置时才需要填。'),
+  allowedPluginTools: z.array(z.string()).default([]).volatile()
+    .description('额外开放给豆包的工具完整名称（默认隔离其他插件工具；仅放行本轮 Harness 已声明的同名工具，不支持通配符）。'),
+  isolatePluginTools: z.boolean().default(true).volatile()
+    .description('开启插件工具隔离：默认只放行 Harness 核心工具、本插件 doubao_* 工具和 allowedPluginTools 白名单。默认开启。'),
+  deleteSubagentConversations: z.boolean().default(true).volatile()
+    .description('子代理会话销毁（agent/disposed）时自动驱逐对应 ACP 热会话并删除豆包云端对话。默认开启。'),
 })
 
 /** DSH 0.3 updates these references in place before notifying the plugin. */

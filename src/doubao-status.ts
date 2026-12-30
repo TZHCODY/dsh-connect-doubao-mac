@@ -424,10 +424,13 @@ const WRITABLE_FIELDS = new Set([
   'enabledSkillGroups',
   'extraSkillDirs',
   'acpDefaultMode',
+  'allowedPluginTools',
+  'isolatePluginTools',
+  'deleteSubagentConversations',
 ])
 
 function isValidFieldValue(field: string, value: unknown): boolean {
-  if (field === 'enabledModelIds' || field === 'extraSkillDirs') {
+  if (field === 'enabledModelIds' || field === 'extraSkillDirs' || field === 'allowedPluginTools') {
     return Array.isArray(value) && value.every(entry => typeof entry === 'string')
   }
   if (field === 'enabledSkillGroups') {

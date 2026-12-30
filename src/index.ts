@@ -41,9 +41,11 @@ import {
   cliChat,
   configureCliRuntimeOptions,
   disposeCliAcpPool,
+  evictCliAcpSessions,
   liveCliModels,
   refreshCliModels,
 } from './doubao-cli-upstream.ts'
+import { deleteCloudSession, isValidCloudSessionId } from './doubao-cloud-sessions.ts'
 import { DoubaoStatsTracker } from './doubao-stats.ts'
 import { setProfileOverride } from './doubao-profile.ts'
 import { invalidateQuotaCache } from './doubao-quota.ts'
@@ -63,10 +65,13 @@ import {
 import {
   Config,
   acpDefaultModeOf,
+  allowedPluginToolsOf,
   autoCheckinOf,
+  deleteSubagentConversationsOf,
   effectiveIds,
   enabledSkillGroupsOf,
   extraSkillDirsOf,
+  isolatePluginToolsOf,
   loaderSettings,
   profileDirOf,
   toolEmulationOf,
@@ -309,6 +314,8 @@ export function apply(ctx: DoubaoPluginContext, config: DoubaoLoaderSettings | D
     shim = createDoubaoShim({
       // Read live so a settings change takes effect without a host restart.
       toolEmulation: () => toolEmulationOf(current),
+      isolatePluginTools: () => isolatePluginToolsOf(current),
+      allowedPluginTools: () => allowedPluginToolsOf(current),
       stats,
       // All model turns run on official Doubao CLI — never /chat/completion.
       chatImpl: cliChat,
@@ -534,6 +541,37 @@ export function apply(ctx: DoubaoPluginContext, config: DoubaoLoaderSettings | D
       notifyAdapters()
     }
     ctx.on('loader/volatile-update', onSettingsChanged)
+
+    // Auto-cleanup subagent cloud conversations and warm ACP sessions on dispose
+    // so continuable children keep their context across turns and never leak
+    // stale threads once disposed.
+    ;(ctx as { on: (event: string, fn: (payload: { agent?: { session?: { id?: unknown; header?: { origin?: unknown; delegationDepth?: unknown } }; options?: { subagentDepth?: unknown } } }) => void) => unknown }).on('agent/disposed', ({ agent }) => {
+      if (!deleteSubagentConversationsOf(current) || shim === undefined) return
+      const header = agent?.session?.header
+      const depth = Math.max(
+        typeof header?.delegationDepth === 'number' ? header.delegationDepth : 0,
+        typeof agent?.options?.subagentDepth === 'number' ? agent.options.subagentDepth : 0,
+      )
+      const isSubagent = header?.origin === 'subagent' || depth > 0
+      const dshSessionId = agent?.session?.id
+      if (!isSubagent || typeof dshSessionId !== 'string' || dshSessionId === '') return
+      const tracked = shim.takeTrackedConversations(dshSessionId)
+      if (tracked.sessionKeys.length === 0 && tracked.conversationIds.length === 0) return
+      try {
+        evictCliAcpSessions(tracked.sessionKeys, tracked.conversationIds)
+      } catch (error: unknown) {
+        ctx.logger?.warn?.('dsh-connect-doubao-mac: failed to evict subagent ACP session', error)
+      }
+      void (async () => {
+        for (const cid of tracked.conversationIds) {
+          if (!isValidCloudSessionId(cid)) continue
+          const res = await deleteCloudSession(cid)
+          if (!res.ok) {
+            ctx.logger?.warn?.(`dsh-connect-doubao-mac: failed to delete subagent cloud session ${cid}: ${res.error ?? 'unknown'}`)
+          }
+        }
+      })()
+    })
 
     // Read-only routes. `webServer` can mount after this row (and on Desktop may
     // never mount), so wait reactively instead of sampling ctx.get() once.

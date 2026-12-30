@@ -43,6 +43,7 @@ import {
   sessionKeyOf,
 } from './doubao-session.ts'
 import { loadDoubaoCredentials, type DoubaoCredentials } from './doubao-auth.ts'
+import { TOOL_ISOLATION_RULE, isolateDeclaredTools } from './doubao-tool-policy.ts'
 import {
   DoubaoUpstreamError,
   classifyDoubaoFailure,
@@ -190,6 +191,8 @@ export interface DoubaoShim {
   stats(): DoubaoStatsView
   /** Clear accumulated runtime session & token statistics. */
   resetStats(): void
+  /** Take and forget all tracked shim sessionKeys / cloud conversationIds for a disposed DSH session. */
+  takeTrackedConversations(dshSessionId: string): { sessionKeys: string[]; conversationIds: string[] }
   /** Release the port. */
   close(): Promise<void>
 }
@@ -815,6 +818,13 @@ export interface DoubaoShimOptions {
    * setting without restarting the host.
    */
   toolEmulation?: () => boolean
+  /**
+   * Whether to isolate third-party plugin/MCP tools not in core Harness,
+   * this plugin's own `doubao_*` tools, or `allowedPluginTools`. Default true.
+   */
+  isolatePluginTools?: () => boolean
+  /** Exact allow-list of extra third-party plugin tool names (no wildcards). */
+  allowedPluginTools?: () => readonly string[]
   /** Optional shared stats tracker; defaults to a per-shim instance. */
   stats?: DoubaoStatsTracker
   /**
@@ -998,6 +1008,30 @@ export function createDoubaoShim(options: DoubaoShimOptions = {}): DoubaoShim {
 
   /** Prompt-level tool calling; ON by default so Doubao can drive local tools. */
   const emulationOn = options.toolEmulation ?? (() => true)
+  const isolationOn = options.isolatePluginTools ?? (() => true)
+  const allowedToolsOf = options.allowedPluginTools ?? (() => [])
+
+  /** Bounded map: DSH sessionId -> shim sessionKeys & cloud conversationIds for subagent cleanup. */
+  const MAX_TRACKED_DSH_SESSIONS = 512
+  const trackedByDshSession = new Map<string, { sessionKeys: Set<string>; conversationIds: Set<string> }>()
+  function trackDshSession(dshSessionId: string | undefined, sessionKey: string | undefined, conversationId?: string): void {
+    if (!dshSessionId) return
+    let entry = trackedByDshSession.get(dshSessionId)
+    if (entry === undefined) {
+      entry = { sessionKeys: new Set(), conversationIds: new Set() }
+    } else {
+      // Refresh LRU insertion order.
+      trackedByDshSession.delete(dshSessionId)
+    }
+    if (sessionKey) entry.sessionKeys.add(sessionKey)
+    if (conversationId) entry.conversationIds.add(conversationId)
+    trackedByDshSession.set(dshSessionId, entry)
+    while (trackedByDshSession.size > MAX_TRACKED_DSH_SESSIONS) {
+      const oldest = trackedByDshSession.keys().next().value
+      if (oldest === undefined) break
+      trackedByDshSession.delete(oldest)
+    }
+  }
 
   // Per-process shared secret. In memory only; pi-ai sends it as
   // `Authorization: Bearer`, the shim validates it, and it is never
@@ -1458,6 +1492,13 @@ export function createDoubaoShim(options: DoubaoShimOptions = {}): DoubaoShim {
       // server issued last time; anything uncertain starts a new conversation,
       // which is the previous behaviour and never worse.
       const sessionKey = sessionKeyOf(parsed.messages)
+      const dshSessionHeader = req.headers['x-dsh-session-id']
+      const dshSessionId = typeof dshSessionHeader === 'string' && dshSessionHeader.trim() !== ''
+        ? dshSessionHeader.trim()
+        : undefined
+      if (dshSessionId !== undefined && sessionKey !== undefined) {
+        trackDshSession(dshSessionId, sessionKey)
+      }
       const known = sessions.get(sessionKey)
       // Image turns run standalone; text turns continue the remembered CLI thread.
       const continuing = !imageModel && isContinuation(parsed.messages, known)
@@ -1475,10 +1516,25 @@ export function createDoubaoShim(options: DoubaoShimOptions = {}): DoubaoShim {
       const useDelta = delta.length > 0
       const isContinuationTurn = continuing && useDelta
       const outgoing = useDelta ? delta : (parsed.messages ?? [])
+      // Plugin-level tool isolation: filter inbound declarations before building
+      // the prompt contract, passing declaredTools upstream, or validating
+      // parsed tool calls. Duplicate declarations are always dropped.
+      const isolateActive = !imageModel && isolationOn()
+      const effectiveTools = parsed.tools === undefined
+        ? undefined
+        : isolateDeclaredTools(parsed.tools, allowedToolsOf(), isolateActive)
+      if (effectiveTools !== undefined) {
+        parsed.tools = effectiveTools
+      }
       // The tool contract is appended to the prompt, so it has to be known before
       // the transcript is fitted under the byte ceiling.
       const emulate = !imageModel && emulationOn() && (parsed.tools?.length ?? 0) > 0
-      const emulatedContractText = emulate ? buildToolContract(parsed.tools ?? []) : ''
+      const isolationRule = isolateActive && (parsed.tools !== undefined || emulationOn())
+        ? TOOL_ISOLATION_RULE
+        : ''
+      const emulatedContractText = emulate
+        ? `${buildToolContract(parsed.tools ?? [])}${isolationRule}`
+        : ''
       const contractHash = emulate ? contractHashOf(emulatedContractText) : undefined
       // Send the full tool schema contract only on a new thread, or when the
       // tool set changed since this thread last received a contract. Otherwise
@@ -1584,6 +1640,9 @@ export function createDoubaoShim(options: DoubaoShimOptions = {}): DoubaoShim {
           // `messageCount - 2` points to this same index.
           const tailHash = messageTailHash(msgs[Math.max(0, msgs.length - 1)])
           sessions.remember(sessionKey, conversationId, msgs.length + 1, Date.now(), contractHash, tailHash)
+          if (dshSessionId !== undefined) {
+            trackDshSession(dshSessionId, sessionKey, conversationId)
+          }
         }
       }
       // Diagnosis without a debugger: which path this turn took, how much text
@@ -1740,6 +1799,17 @@ export function createDoubaoShim(options: DoubaoShimOptions = {}): DoubaoShim {
     token: () => SHARED_SECRET,
     stats: () => statsTracker.snapshot(sessions.size),
     resetStats: () => { statsTracker.reset() },
+    takeTrackedConversations: (dshSessionId: string) => {
+      const entry = trackedByDshSession.get(dshSessionId)
+      if (entry === undefined) return { sessionKeys: [], conversationIds: [] }
+      trackedByDshSession.delete(dshSessionId)
+      const sessionKeys = [...entry.sessionKeys]
+      for (const sk of sessionKeys) sessions.forget(sk)
+      return {
+        sessionKeys,
+        conversationIds: [...entry.conversationIds],
+      }
+    },
     async close() {
       await ready.catch(() => {})
       // `server.close()` only stops accepting; it waits for every live

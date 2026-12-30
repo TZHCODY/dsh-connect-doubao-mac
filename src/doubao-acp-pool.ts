@@ -288,6 +288,23 @@ export class DoubaoAcpPool {
     return retired
   }
 
+  /** Retire warm sessions matching any given shim sessionKey or cloud conversationId. */
+  evictMatching(sessionKeys: readonly string[], conversationIds: readonly string[]): number {
+    const skSet = new Set(sessionKeys.filter(Boolean).map((k) => `sk:${k}`))
+    const cidSet = new Set(conversationIds.filter(Boolean))
+    let retired = 0
+    for (const s of [...this.sessions.values()]) {
+      const hitKey = skSet.has(s.key) || (s.conversationId !== undefined && cidSet.has(s.conversationId))
+        || cidSet.has(s.acpSessionId)
+        || [...cidSet].some((cid) => s.key === `conv:${cid}`)
+      if (!hitKey) continue
+      s.closingForReplace = true
+      this.retireSession(s)
+      retired += 1
+    }
+    return retired
+  }
+
   private writeLine(session: PoolSession, payload: Record<string, unknown>): boolean {
     if (session.closed || session.child.stdin === null || session.child.stdin.writableEnded) return false
     try {
@@ -623,7 +640,7 @@ export class DoubaoAcpPool {
     try {
       await this.sendRequest(placeholder, 'initialize', {
         protocolVersion: 1,
-        clientInfo: { name: 'dsh-connect-doubao-mac', version: '2.0.2-mac.1' },
+        clientInfo: { name: 'dsh-connect-doubao-mac', version: '2.1.0-mac.1' },
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       }, ACP_HANDSHAKE_TIMEOUT_MS)
 
