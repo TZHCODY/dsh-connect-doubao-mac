@@ -27,8 +27,60 @@
  * allowance; an account that still reports the old types maps them as before,
  * and one that reports neither simply has no such row.
  */
+import { mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { loadDoubaoCredentials, type DoubaoCredentials } from './doubao-auth.ts'
 import { absorbSetCookies, buildHeaders, buildQueryUrl, CODE_RATE_LIMITED, currentCookieValue, doubaoBusinessCode, doubaoVerifyDecisionSubtype, QUOTA_ENDPOINT } from './doubao-account-http.ts'
+
+/** Non-secret quota snapshot persisted for external sidebar plugins (e.g. dsh-deepseek-usage). */
+export function quotaSnapshotFilePath(): string {
+  return join(homedir(), '.dsh', 'dsh-connect-doubao-mac-quota.json')
+}
+
+export function writeQuotaSnapshot(quota: DoubaoQuota, path: string = quotaSnapshotFilePath()): void {
+  if (quota.error !== undefined) return
+  const windows = quota.windows.map((w) => {
+    const total = w.totalAmount ?? null
+    const used = w.usedAmount ?? null
+    const remaining = total !== null && used !== null ? Math.max(0, total - used) : null
+    return {
+      name: w.type === 'incentive' ? (w.label ?? '活动赠送额度') : QUOTA_WINDOW_LABELS[w.type],
+      type: w.type,
+      total,
+      used,
+      remaining,
+      usedPercent: w.usedPercent,
+      remainingPercent: w.remainingPercent,
+      resetAt: w.resetUnknown === true ? null : w.resetsAt,
+    }
+  })
+  const windowRemaining = windows.reduce<number | null>((sum, w) => (
+    w.remaining === null ? sum : (sum ?? 0) + w.remaining
+  ), null)
+  const available = quota.remainingPoints ?? windowRemaining
+  const snapshot = {
+    ok: true,
+    source: 'dsh-connect-doubao-mac',
+    version: 1,
+    plan: quota.plan ?? null,
+    planActive: quota.planActive ?? null,
+    exhausted: quota.exhausted,
+    available,
+    remainingPoints: quota.remainingPoints ?? null,
+    fetchedAt: quota.fetchedAt,
+    windows,
+    ...(quota.balanceUsage === undefined ? {} : { balanceUsage: quota.balanceUsage }),
+  }
+  const temp = `${path}.${process.pid.toString()}.tmp`
+  try {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(temp, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8')
+    renameSync(temp, path)
+  } catch {
+    try { unlinkSync(temp) } catch { /* already gone */ }
+  }
+}
 
 /** Quota results are cached briefly so a chatty session does not hammer the API. */
 export const QUOTA_TTL_MS = 5 * 60 * 1000
@@ -408,6 +460,9 @@ export async function fetchQuota(
   try {
     current.result = await current.pending
     current.completedAt = Date.now()
+    if (current.result.error === undefined) {
+      writeQuotaSnapshot(current.result)
+    }
     return current.result
   } finally {
     delete current.pending

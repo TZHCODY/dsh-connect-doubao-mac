@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -18,6 +18,7 @@ import {
   deleteSubagentConversationsOf,
   isolatePluginToolsOf,
 } from '../src/doubao-config.ts'
+import { writeQuotaSnapshot } from '../src/doubao-quota.ts'
 
 describe('plugin-level tool isolation & allow-list', () => {
   const fn = (name: string) => ({
@@ -159,5 +160,59 @@ describe('shim tool isolation & subagent conversation tracking', () => {
     } finally {
       await shim.close()
     }
+  })
+})
+
+describe('quota snapshot persistence for external sidebar plugins', () => {
+  let dir = ''
+  afterEach(() => {
+    if (dir !== '') {
+      rmSync(dir, { recursive: true, force: true })
+      dir = ''
+    }
+  })
+
+  it('writes non-secret quota snapshot JSON and skips errored readings', () => {
+    dir = mkdtempSync(join(tmpdir(), 'dsh-mac-quota-snap-'))
+    const file = join(dir, 'quota.json')
+    writeQuotaSnapshot({
+      exhausted: false,
+      windows: [],
+      fetchedAt: 1000,
+      error: 'network error',
+    }, file)
+    expect(() => readFileSync(file, 'utf8')).toThrow()
+
+    writeQuotaSnapshot({
+      exhausted: false,
+      plan: '标准套餐',
+      remainingPoints: 4500,
+      fetchedAt: 2000,
+      windows: [
+        {
+          type: 'package',
+          windowType: 4,
+          usedPercent: 50,
+          remainingPercent: 50,
+          resetsAt: 9000,
+          startedAt: 1000,
+          windowMs: 8000,
+          usedAmount: 4500,
+          totalAmount: 9000,
+        },
+      ],
+    }, file)
+    const parsed = JSON.parse(readFileSync(file, 'utf8')) as {
+      ok: boolean
+      source: string
+      plan: string
+      available: number
+      windows: Array<{ name: string; total: number; used: number; remaining: number; resetAt: number }>
+    }
+    expect(parsed.ok).toBe(true)
+    expect(parsed.source).toBe('dsh-connect-doubao-mac')
+    expect(parsed.plan).toBe('标准套餐')
+    expect(parsed.available).toBe(4500)
+    expect(parsed.windows[0]).toMatchObject({ name: '套餐额度', total: 9000, used: 4500, remaining: 4500, resetAt: 9000 })
   })
 })
