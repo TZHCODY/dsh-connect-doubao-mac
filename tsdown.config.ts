@@ -1,6 +1,6 @@
 import type { UserConfig } from 'tsdown'
 
-const PLUGIN_ID = 'dsh-connect-doubao'
+const PLUGIN_ID = 'dsh-connect-doubao-mac'
 
 /**
  * Modules the browser half must NOT bundle.
