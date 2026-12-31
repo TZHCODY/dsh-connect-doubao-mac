@@ -640,7 +640,7 @@ export class DoubaoAcpPool {
     try {
       await this.sendRequest(placeholder, 'initialize', {
         protocolVersion: 1,
-        clientInfo: { name: 'dsh-connect-doubao-mac', version: '2.2.0-mac.1' },
+        clientInfo: { name: 'dsh-connect-doubao-mac', version: '2.3.0-mac.1' },
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       }, ACP_HANDSHAKE_TIMEOUT_MS)
 

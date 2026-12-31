@@ -18,6 +18,7 @@
 import { randomUUID } from 'node:crypto'
 import { absorbSetCookies, browserFingerprint, buildHeaders, currentCookieValue } from './doubao-account-http.ts'
 import { loadDoubaoCredentials } from './doubao-auth.ts'
+import { browserCheckin } from './doubao-browser-checkin.ts'
 
 /** Route path, relative to the plugin mount point. */
 export const DOUBAO_CHECKIN_PATH = '/plugins/dsh-connect-doubao-mac/checkin'
@@ -43,7 +44,6 @@ const CAMPAIGN_PARAMS: Record<string, string> = {
 }
 
 const DETAIL_ENDPOINT = 'https://www.doubao.com/alice/ug/campaign/v3/detail/'
-const CHECKIN_ENDPOINT = 'https://www.doubao.com/alice/ug/campaign/landing/checkin'
 
 /** Reopening settings within a minute can reuse the same reading. */
 const DETAIL_TTL_MS = 60 * 1000
@@ -285,52 +285,72 @@ export interface DoubaoSigninResult {
 }
 
 /**
- * Sign in for today.
+ * Sign in for today via the official activity page in a disposable headless browser.
  *
- * Idempotent upstream: a repeat call returns `idempotent: true` rather than an
- * error, and the view reports that as `alreadySigned`. The card therefore does
- * not need to guard the button — pressing it twice is harmless.
+ * Pre-checks today's status over read-only HTTP so an already-signed day or
+ * expired session never spawns a browser. An in-flight guard prevents overlapping
+ * manual + auto attempts. On success, invalidates the detail cache.
  */
-export async function doubaoSignin(): Promise<DoubaoSigninResult> {
-  let res: { status: number; payload: Record<string, unknown> }
+let activeSignin: Promise<DoubaoSigninResult> | undefined
+
+export async function doubaoSignin(options: {
+  /** Test seam: replace disposable browser execution. */
+  browserImpl?: typeof browserCheckin
+} = {}): Promise<DoubaoSigninResult> {
+  if (activeSignin !== undefined) return activeSignin
+  const run = performDoubaoSignin(options)
+  activeSignin = run
   try {
-    res = await postCampaign(CHECKIN_ENDPOINT, { scene: CAMPAIGN_GROUP })
-  } catch {
-    // Network failure / 15s timeout — never forward raw error text (may quote URLs/cookies).
+    return await run
+  } finally {
+    if (activeSignin === run) activeSignin = undefined
+  }
+}
+
+async function performDoubaoSignin(options: {
+  browserImpl?: typeof browserCheckin
+}): Promise<DoubaoSigninResult> {
+  const credentials = loadDoubaoCredentials()
+  if (!credentials.ok) {
     return {
       ok: false, alreadySigned: false, rewardAmount: 0, continuousDays: null,
-      date: null, reason: 'network_error', detail: null,
+      date: null, reason: 'login_expired', detail: null,
     }
   }
-  const { status, payload } = res
-  if (status === 401) {
-    return { ok: false, alreadySigned: false, rewardAmount: 0, continuousDays: null, date: null, reason: 'login_expired', detail: null }
-  }
-  if (payload.code !== 0) {
-    const reason = classify(payload, status)
-    const rawCode = String(payload.code ?? '').trim()
-    const detail = /^[0-9]+$/.test(rawCode) ? `code ${rawCode}` : null
+
+  // Fast read-only pre-check: avoid launching Chrome when already signed or expired.
+  const precheck = await doubaoCheckinView({ force: true })
+  if (precheck.ok && precheck.state === 'signed') {
     return {
-      ok: false, alreadySigned: false, rewardAmount: 0, continuousDays: null, date: null,
-      reason, detail,
+      ok: true,
+      alreadySigned: true,
+      rewardAmount: 0,
+      continuousDays: precheck.continuousDays,
+      date: precheck.date ?? beijingDate(),
+      reason: null,
+      detail: null,
     }
   }
-  const data = (payload.data ?? {}) as {
-    idempotent?: boolean
-    reward_amount?: number
-    continuous_days?: number
-    checkin_date?: string
+  if (!precheck.ok && (precheck.reason === 'login_expired' || precheck.reason === 'risk_control')) {
+    return {
+      ok: false, alreadySigned: false, rewardAmount: 0, continuousDays: null,
+      date: null, reason: precheck.reason, detail: null,
+    }
   }
-  // The detail cache is now stale by definition.
-  invalidateCheckinCache()
-  const already = data.idempotent === true
-  return {
-    ok: true,
-    alreadySigned: already,
-    rewardAmount: already ? 0 : Number(data.reward_amount ?? 0),
-    continuousDays: data.continuous_days ?? null,
-    date: data.checkin_date ?? beijingDate(),
-    reason: null,
-    detail: null,
+
+  const impl = options.browserImpl ?? browserCheckin
+  const result = await impl({
+    credentials,
+    verifyDetailFallback: async () => {
+      const fresh = await doubaoCheckinView({ force: true })
+      if (!fresh.ok) return 'unknown'
+      if (fresh.state === 'signed') return 'signed'
+      if (fresh.state === 'unsigned') return 'unsigned'
+      return 'unknown'
+    },
+  })
+  if (result.ok) {
+    invalidateCheckinCache()
   }
+  return result
 }

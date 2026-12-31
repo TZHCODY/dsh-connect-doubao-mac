@@ -47,7 +47,14 @@ export const INITIAL_TICK_DELAY_MS = 3_000
  * human to solve a slider. Retrying either is noise that also looks like
  * automation to the risk layer, so the day stops on the first one.
  */
-const FATAL_REASONS = new Set(['login_expired', 'risk_control', 'client_required'])
+const FATAL_REASONS = new Set([
+  'login_expired',
+  'risk_control',
+  'client_required',
+  'unconfirmed',
+  'reward_failed',
+  'browser_missing',
+])
 
 /** What the scheduler remembers between ticks. */
 export interface DayState {
@@ -118,6 +125,8 @@ export interface AutoCheckinHandle {
   tick: () => Promise<DayState>
   /** Record a manual sign-in from the card so the scheduler won't re-ping today. */
   markSigned: (outcome: 'signed' | 'already') => void
+  /** Record a fatal manual failure (e.g. unconfirmed claim) to prevent duplicate retries today. */
+  markFailed: (reason: string) => void
 }
 
 export interface AutoCheckinOptions {
@@ -262,6 +271,14 @@ export function registerAutoCheckin(options: AutoCheckinOptions): AutoCheckinHan
       state.outcome = outcome
       state.done = true
       state.reason = null
+      persist()
+    },
+    markFailed: (reason) => {
+      const today = beijingDate(now())
+      if (state.date !== today) state = freshState(today)
+      state.outcome = 'failed'
+      state.done = true
+      state.reason = reason
       persist()
     },
   }

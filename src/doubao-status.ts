@@ -890,6 +890,7 @@ export function registerDoubaoCheckinRoute(
   deps: {
     autoStatus?: () => import('./doubao-checkin.ts').DoubaoAutoCheckinStatus
     onManualSigned?: (outcome: 'signed' | 'already') => void
+    onManualFailed?: (reason: string) => void
   } = {},
 ): () => void {
   const withAuto = (view: DoubaoCheckinView): DoubaoCheckinView =>
@@ -940,7 +941,18 @@ export function registerDoubaoCheckinRoute(
       try {
         const result = await doubaoSignin()
         // A manual sign-in settles today's scheduler too (prevents redundant hourly retry).
-        if (result.ok) deps.onManualSigned?.(result.alreadySigned ? 'already' : 'signed')
+        if (result.ok) {
+          deps.onManualSigned?.(result.alreadySigned ? 'already' : 'signed')
+        } else if (
+          result.reason === 'unconfirmed'
+          || result.reason === 'client_required'
+          || result.reason === 'reward_failed'
+          || result.reason === 'login_expired'
+          || result.reason === 'risk_control'
+          || result.reason === 'browser_missing'
+        ) {
+          deps.onManualFailed?.(result.reason)
+        }
         // The card renders the fresh state next to the outcome, so one round
         // trip is enough: the view is re-read after the write.
         let freshView: DoubaoCheckinView | undefined

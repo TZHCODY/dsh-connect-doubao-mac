@@ -616,6 +616,7 @@ export function apply(ctx: DoubaoPluginContext, config: DoubaoLoaderSettings | D
         const disposeCheckin = registerDoubaoCheckinRoute(webCtx, {
           autoStatus: () => ({ enabled: autoCheckinOf(current), ...autoCheckin.state() }),
           onManualSigned: (outcome) => { autoCheckin.markSigned(outcome) },
+          onManualFailed: (reason) => { autoCheckin.markFailed(reason) },
         })
         const disposePointsUsage = registerDoubaoPointsUsageRoute(webCtx, {
           read: () => getPointsUsageLedger().view(),
